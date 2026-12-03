@@ -29,7 +29,7 @@ def sanitize(text):
 
 
 def collect():
-    result = {"image": "UltraSkellyAdvanced 0.30.1-beta1 (experimental Pi 3B)",
+    result = {"image": "UltraSkellyAdvanced 0.30.1-beta2 (experimental Pi 3B)",
               "uptime_seconds": round(time.monotonic()), "captured_unix": int(time.time())}
     for key, path in [("hardware", "/proc/device-tree/model"), ("boot_id", "/proc/sys/kernel/random/boot_id")]:
         try:

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 from pathlib import Path
 from typing import Literal
@@ -86,6 +87,22 @@ class OnboardingStore:
             if isinstance(item, dict) and item.get("ssid"):
                 networks.append(item)
         return networks
+
+    @staticmethod
+    def wifi_rescan_warning() -> str | None:
+        try:
+            model = Path("/proc/device-tree/model").read_text().rstrip("\x00\n")
+        except OSError:
+            return None
+        if re.fullmatch(r"Raspberry Pi 3 Model B(?: Plus|\+)? Rev [0-9.]+", model):
+            return (
+                "On this Raspberry Pi 3, scanning pauses the USA setup hotspot. "
+                "If you are connected to it, your phone will disconnect. "
+                "After the scan, reconnect to UltraSkellyAdvanced-Setup and reload this page. "
+                "You can cancel and choose a listed network or enter its name manually instead. "
+                "Scan now?"
+            )
+        return None
 
     def refresh_wifi(self) -> None:
         self._run("wifi-refresh")

@@ -3688,12 +3688,20 @@ document.querySelector("#onboarding-connect-wifi").addEventListener("click", asy
   } catch (error) { onboardingNetworkResult.textContent = error.message; }
 });
 
-document.querySelector("#onboarding-refresh-wifi").addEventListener("click", async () => {
-  onboardingNetworkResult.textContent = "Refreshing networks. The hotspot will briefly disconnect; reconnect in about 15 seconds…";
+async function refreshWifiNetworks(result) {
   try {
+    // Reading cached networks does not interrupt the hotspot. Get the board's
+    // warning before submitting the request that actually starts a scan.
+    const scan = await request("/api/onboarding/wifi");
+    if (scan.rescan_warning && !window.confirm(scan.rescan_warning)) return;
+    result.textContent = "Scheduling a fresh Wi-Fi scan…";
     const body = await request("/api/system/wifi/refresh", { method: "POST" });
-    onboardingNetworkResult.textContent = `${body.message}. Reconnect to the USA hotspot in about 15 seconds, then reload this page.`;
-  } catch (error) { onboardingNetworkResult.textContent = error.message; }
+    result.textContent = `${body.message}. If disconnected, reconnect to UltraSkellyAdvanced-Setup and reload this page.`;
+  } catch (error) { result.textContent = error.message; }
+}
+
+document.querySelector("#onboarding-refresh-wifi").addEventListener("click", async () => {
+  await refreshWifiNetworks(onboardingNetworkResult);
 });
 
 document.querySelector("#setup-wifi-connect").addEventListener("click", async () => {
@@ -3718,11 +3726,7 @@ document.querySelector("#setup-wifi-connect").addEventListener("click", async ()
 });
 
 document.querySelector("#setup-wifi-refresh").addEventListener("click", async () => {
-  setupWifiResult.textContent = "Scheduling a fresh scan…";
-  try {
-    const body = await request("/api/system/wifi/refresh", { method: "POST" });
-    setupWifiResult.textContent = `${body.message}. Reconnect in about 10 seconds.`;
-  } catch (error) { setupWifiResult.textContent = error.message; }
+  await refreshWifiNetworks(setupWifiResult);
 });
 
 document.querySelector("#setup-wifi-hotspot").addEventListener("click", async () => {

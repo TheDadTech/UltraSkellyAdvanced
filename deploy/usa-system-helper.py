@@ -17,6 +17,7 @@ import time
 import urllib.request
 
 
+MODEL_FILE = pathlib.Path("/proc/device-tree/model")
 HOTSPOT = "USA-Setup"
 HOME = "USA-Home"
 HOTSPOT_SSID = "UltraSkellyAdvanced-Setup"
@@ -63,6 +64,17 @@ def write_json(path: pathlib.Path, payload: object) -> None:
     os.chmod(path, 0o600)
 
 
+def hotspot_pmf_options() -> tuple[str, ...]:
+    """Avoid the Trixie AP management-key failure on Pi 3B/3B+."""
+    try:
+        model = MODEL_FILE.read_text().rstrip("\x00\n")
+    except OSError:
+        return ()
+    if re.fullmatch(r"Raspberry Pi 3 Model B(?: Plus|\+)? Rev [0-9.]+", model):
+        return ("wifi-sec.pmf", "1")  # Disable PMF; WPA-PSK remains enabled.
+    return ()
+
+
 def ensure_hotspot(device: str = "wlan0") -> None:
     existing = run("nmcli", "-g", "connection.uuid", "con", "show", HOTSPOT, check=False)
     if existing.returncode:
@@ -78,6 +90,7 @@ def ensure_hotspot(device: str = "wlan0") -> None:
         "ipv4.addresses", "192.168.4.1/24", "ipv6.method", "disabled",
         "wifi-sec.key-mgmt", "wpa-psk",
         "wifi-sec.wps-method", "disabled",
+        *hotspot_pmf_options(),
         "connection.autoconnect", "yes", "connection.autoconnect-priority", "-20",
     )
 

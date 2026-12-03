@@ -1,4 +1,4 @@
-UltraSkellyAdvanced 0.30.1-beta1 - EXPERIMENTAL Pi 3B support
+UltraSkellyAdvanced 0.30.1-beta2 - EXPERIMENTAL Pi 3B support
 Hardware validation is pending. This is not the stable image.
 
 Allow 5-10 minutes on the first boot. Use a spare SD card.

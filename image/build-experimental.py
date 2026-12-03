@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Repack verified 0.30.0 with a frozen experimental overlay; never access devices.
+"""Repack verified 0.30.1-beta1 with the beta2 hotspot overlay; never access devices.
 
 This does not install packages or run ARM code. It preserves the original
 firmware/kernel and applies the network/console overlay to disposable file copies.
@@ -19,8 +19,8 @@ import struct
 import subprocess
 import time
 
-BASE_SHA256 = "a32fafb3d10a3f994ec5e37e6a8ddd805aa4306d428cdba55dbed880c715f21a"
-VERSION = "0.30.1-beta1"
+BASE_SHA256 = "d5b2ce61d3197a3aa009ae5648f6d13ba614852f0d4457a464808611522550b8"
+VERSION = "0.30.1-beta2"
 
 
 def digest(path):
@@ -183,39 +183,13 @@ def main():
     root = RootImage(work / "partition2.img", work)
     source = args.source.resolve()
     deploy = source / "deploy"
-    installed = {
-        "usa-system-helper.py": ("/usr/local/libexec/usa-system-helper", 0o755),
-        "usa_network.py": ("/usr/local/libexec/usa_network.py", 0o644),
-        "usa-network-console.py": ("/usr/local/libexec/usa-network-console", 0o755),
-        "beta-diagnostics.py": ("/usr/local/libexec/usa-beta-diagnostics", 0o755),
-        "local-brain-guard.py": ("/usr/local/libexec/usa-local-brain-guard", 0o755),
-        "usa-console.sudoers": ("/etc/sudoers.d/usa-console", 0o440),
-        "USA-Ethernet.nmconnection": ("/etc/NetworkManager/system-connections/USA-Ethernet.nmconnection", 0o600),
-        "usa-beta-journal.conf": ("/etc/systemd/journald.conf.d/usa-beta.conf", 0o644),
-        "skelly-brain-policy.conf": ("/etc/systemd/system/skelly-brain.service.d/usa-policy.conf", 0o644),
-    }
-    for filename in ("usa-network.service", "usa-setup-hotspot.service", "usa-setup-hotspot.timer",
-                     "usa-network-console.service", "usa-beta-diagnostics.service", "usa-beta-diagnostics.timer"):
-        installed[filename] = ("/etc/systemd/system/" + filename, 0o644)
-    for filename, (path, mode) in installed.items(): root.write(path, (deploy / filename).read_bytes(), mode)
-    passwd, group = root.read("/etc/passwd"), root.read("/etc/group")
-    used = {int(line.split(":")[2]) for line in (passwd + group).splitlines() if line}
-    uid = next(n for n in range(998, 899, -1) if n not in used)
-    assert "usa-console:" not in passwd
-    root.write("/etc/passwd", passwd + f"usa-console:x:{uid}:{uid}:USA local setup:/nonexistent:/usr/sbin/nologin\n")
-    root.write("/etc/group", group + f"usa-console:x:{uid}:\n")
-    root.write("/etc/shadow", root.read("/etc/shadow") + f"usa-console:!:{int(time.time() // 86400)}:0:99999:7:::\n")
-    root.write("/etc/gshadow", root.read("/etc/gshadow") + "usa-console:!::\n")
-    for unit in ("usa-setup-hotspot.timer", "usa-beta-diagnostics.timer"):
-        root.symlink("/etc/systemd/system/timers.target.wants/" + unit, "/etc/systemd/system/" + unit)
-    root.symlink("/etc/systemd/system/multi-user.target.wants/usa-network-console.service",
-                 "/etc/systemd/system/usa-network-console.service")
-    root.remove("/etc/systemd/system/getty.target.wants/getty@tty1.service")
-    root.symlink("/etc/systemd/system/getty@tty1.service", "/dev/null")
+    root.write("/usr/local/libexec/usa-system-helper", (deploy / "usa-system-helper.py").read_bytes(), 0o755)
+    root.write("/usr/local/libexec/usa-beta-diagnostics", (deploy / "beta-diagnostics.py").read_bytes(), 0o755)
     package = "/opt/skelly-ai/venv/lib/python3.13/site-packages"
-    root.write(package + "/skelly_ai/__init__.py", (source / "src/skelly_ai/__init__.py").read_bytes())
+    for name in ("__init__.py", "onboarding.py", "api.py", "static/app.js"):
+        root.write(package + "/skelly_ai/" + name, (source / "src/skelly_ai" / name).read_bytes())
     metadata_path = package + "/skelly_ai-0.30.0.dist-info/METADATA"
-    root.write(metadata_path, root.read(metadata_path).replace("Version: 0.30.0\n", "Version: 0.30.1b1\n"))
+    root.write(metadata_path, root.read(metadata_path).replace("Version: 0.30.1b1\n", "Version: 0.30.1b2\n"))
     record_path = package + "/skelly_ai-0.30.0.dist-info/RECORD"
     rows = list(csv.reader(io.StringIO(root.read(record_path))))
     for row in rows:
@@ -226,10 +200,11 @@ def main():
             row[2] = str(len(content))
     record = io.StringIO(); csv.writer(record, lineterminator="\n").writerows(rows)
     root.write(record_path, record.getvalue())
-    issue = f"UltraSkellyAdvanced {VERSION} - experimental Raspberry Pi 3B support\nDerived from verified 0.30.0; hardware validation pending.\n"
+    issue = f"UltraSkellyAdvanced {VERSION} - experimental Raspberry Pi 3B support\nPi 3B hotspot fix confirmed; broader hardware validation pending.\n"
     root.write("/etc/rpi-issue", issue)
     root.write("/etc/usa-experimental-image.json", json.dumps({"version": VERSION, "base_sha256": BASE_SHA256,
-        "hardware_validation": "pending", "build_method": "offline overlay of verified clean image"}, indent=2) + "\n")
+        "hardware_validation": "Pi 3B hotspot workaround confirmed by owner; other checks pending",
+        "build_method": "offline overlay of verified clean beta1 image"}, indent=2) + "\n")
     replace_fat_file(work / "partition1.img", "issue.txt", issue.encode())
     readme = (source / "EXPERIMENTAL-FIRST-BOOT.txt").read_bytes()
     replace_fat_file(work / "partition1.img", "SKELLY-AI-README.txt", readme)

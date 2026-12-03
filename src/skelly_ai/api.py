@@ -2078,7 +2078,8 @@ def create_app(
     async def onboarding_wifi_scan(request: Request) -> dict[str, object]:
         require_local_setup(request)
         try:
-            return {"networks": onboarding.scan_wifi()}
+            return {"networks": onboarding.scan_wifi(),
+                    "rescan_warning": onboarding.wifi_rescan_warning()}
         except RuntimeError as exc:
             raise HTTPException(status_code=503, detail=str(exc)) from exc
 

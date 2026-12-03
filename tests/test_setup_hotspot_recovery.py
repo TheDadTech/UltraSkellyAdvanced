@@ -139,3 +139,33 @@ def test_rollback_keeps_previously_disabled_timer_disabled(helper, tmp_path):
     h.restore_hotspot_timer(backup)
     assert ("systemctl", "disable", "--now", "usa-setup-hotspot.timer") in calls
     assert not any("enable" in a for a in calls)
+
+
+@pytest.mark.parametrize("model,disable_pmf", [
+    ("Raspberry Pi 3 Model B Rev 1.2\x00", True),
+    ("Raspberry Pi 3 Model B Plus Rev 1.3\x00", True),
+    ("Raspberry Pi 3 Model B+ Rev 1.3\x00", True),
+    ("Raspberry Pi 4 Model B Rev 1.1\x00", False),
+    ("Raspberry Pi 5 Model B Rev 1.0\x00", False),
+    ("Raspberry Pi Zero 2 W Rev 1.0\x00", False),
+    (None, False),
+])
+@pytest.mark.parametrize("new_profile", [False, True])
+def test_pmf_workaround_is_limited_to_pi3_setup_hotspot(helper, tmp_path, monkeypatch, model, disable_pmf, new_profile):
+    h, calls = helper
+    model_file = tmp_path / "model"
+    if model is not None:
+        model_file.write_text(model)
+    monkeypatch.setattr(h, "MODEL_FILE", model_file)
+    def run(*args, **kwargs):
+        calls.append(args)
+        return subprocess.CompletedProcess(args, 10 if new_profile and "connection.uuid" in args else 0, "", "")
+    h.run = run
+    h.ensure_hotspot()
+    command = calls[-1]
+    assert command[:4] == ("nmcli", "con", "modify", "USA-Setup")
+    assert ("wifi-sec.pmf" in command) == disable_pmf
+    if disable_pmf:
+        assert command[command.index("wifi-sec.pmf") + 1] == "1"
+    assert command[command.index("wifi-sec.key-mgmt") + 1] == "wpa-psk"
+    assert "wifi-sec.psk" not in command
